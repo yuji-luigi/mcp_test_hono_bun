@@ -1,0 +1,12 @@
+---
+description: Use Bun runtime and pnpm package manager
+alwaysApply: true
+---
+
+# Runtime and Package Manager
+
+This project uses Bun as the JavaScript runtime, and `pnpm` for package management.
+
+- Use `bun` to run the app and scripts (for example, `bun run <script>`).
+- Use `pnpm` for dependency management (for example, `pnpm add`, `pnpm remove`, `pnpm install`).
+- Do not use `npm` or `yarn` unless explicitly requested.
