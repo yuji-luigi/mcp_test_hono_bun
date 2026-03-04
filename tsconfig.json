@@ -1,5 +1,9 @@
 {
+  "module": "ESNext",
+  "target": "es2017",
   "compilerOptions": {
+    "target": "es2017",
+    "module": "commonjs",
     "strict": true,
     "jsx": "react-jsx",
     "jsxImportSource": "hono/jsx"

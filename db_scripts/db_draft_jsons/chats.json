@@ -1,0 +1,18 @@
+{
+	"id": "primary_key",
+	"user_id": {
+		"type": "bigint",
+		"foreign_key": "users(id)"
+	},
+	"last_response_id": {
+		"type": "varchar(255)",
+		"nullable": true
+	},
+	"created_at": "timestamp",
+	"updated_at": "timestamp",
+	"deleted_at": "timestamp",
+	"indexes": [
+		"user_id",
+		"last_response_id"
+	]
+}

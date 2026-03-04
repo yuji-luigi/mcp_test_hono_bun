@@ -2,19 +2,26 @@
 	"name": "mcp_test",
 	"scripts": {
 		"dev": "bun run --hot src/index.ts",
+		"init:db": "bun run init_db.ts",
 		"weather:mcp": "bun run --hot src/mcp_server/weather_mcp/weather_register.ts",
 		"dev:debug": "bun --inspect-wait run src/index.ts"
 	},
 	"dependencies": {
 		"@modelcontextprotocol/sdk": "^1.26.0",
 		"dotenv": "^17.3.1",
+		"drizzle-orm": "^0.45.1",
 		"hono": "^4.12.0",
 		"openai": "^6.22.0",
+		"pg": "^8.19.0",
 		"zod": "^4.3.6"
 	},
 	"devDependencies": {
 		"@types/bun": "latest",
 		"@types/node": "^25.3.0",
+		"@types/pg": "^8.18.0",
+		"drizzle-kit": "^0.31.9",
+		"pg-types": "^4.1.0",
+		"tsx": "^4.21.0",
 		"typescript": "^5.9.3"
 	}
 }

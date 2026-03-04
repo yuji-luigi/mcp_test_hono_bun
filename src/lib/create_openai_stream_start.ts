@@ -15,6 +15,29 @@ export function createOpenAIStreamStartSSE(
 ) {
   return async function start(controller: StreamController) {
     const hb = setInterval(() => sendHeartbeat(controller, encoder), 15000);
+    let assistantPhase: "idle" | "reasoning" | "speaking" | "done" = "idle";
+    let assistantEmotion: "neutral" | "thinking" | "happy" | "surprised" =
+      "neutral";
+
+    const setAssistantPhase = (
+      phase: "idle" | "reasoning" | "speaking" | "done",
+    ) => {
+      if (assistantPhase === phase) return;
+      assistantPhase = phase;
+      sendSSE(controller, encoder, "assistant.phase", { phase });
+    };
+
+    const setAssistantEmotion = (
+      emotion: "neutral" | "thinking" | "happy" | "surprised",
+      intensity: number,
+    ) => {
+      if (assistantEmotion === emotion) return;
+      assistantEmotion = emotion;
+      sendSSE(controller, encoder, "assistant.emotion", {
+        emotion,
+        intensity,
+      });
+    };
 
     try {
       for await (const event of response as AsyncIterable<OpenAIEvent>) {
@@ -30,6 +53,8 @@ export function createOpenAIStreamStartSSE(
             // NOTE: started to reasoning
             if (event.item.type === "reasoning") {
               sendSSE(controller, encoder, event.type, {});
+              setAssistantPhase("reasoning");
+              setAssistantEmotion("thinking", 0.9);
             }
             break;
           }
@@ -62,12 +87,20 @@ export function createOpenAIStreamStartSSE(
           }
 
           case "response.output_text.delta": {
+            setAssistantPhase("speaking");
+            setAssistantEmotion("neutral", 0.5);
             sendSSE(controller, encoder, event.type, {
               delta: event.delta,
             });
             break;
           }
           case "response.output_text.done": {
+            const text = event.text ?? "";
+            const emotion =
+              text.includes("!") || text.toLowerCase().includes("great")
+                ? "happy"
+                : "neutral";
+            setAssistantEmotion(emotion, emotion === "happy" ? 0.75 : 0.45);
             sendSSE(controller, encoder, event.type, { delta: event.text });
             break;
           }
@@ -75,6 +108,7 @@ export function createOpenAIStreamStartSSE(
             // sendSSE(controller, encoder, event.type, {
             //   id: event.response.id,
             // });
+            setAssistantPhase("done");
             controller.close();
             break;
           }

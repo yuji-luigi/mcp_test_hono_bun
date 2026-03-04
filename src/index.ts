@@ -1,10 +1,18 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { Hono } from "hono";
-import { cors } from "hono/cors";
 import { v1Routes } from "./routes/v1";
 const app = new Hono();
 
 const port = Number(process.env.PORT ?? 3000);
+const foo = Bun.file(".txt"); // relative to cwd
+
+(async () => {
+  console.log(await foo.text());
+})().catch((err) => {
+  console.error(err);
+});
+const db = drizzle(process.env.DATABASE_URL, { casing: "snake_case" });
 
 // app.use(
 //   "/*",

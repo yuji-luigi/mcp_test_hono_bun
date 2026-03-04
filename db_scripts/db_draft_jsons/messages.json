@@ -1,0 +1,39 @@
+{
+	"id": "primary_key",
+	"content": "text",
+	"chat_id": {
+		"type": "bigint",
+		"foreign_key": "chats(id)"
+	},
+	"role": {
+		"type": "varchar(255)",
+		"enum": [
+			"user",
+			"assistant",
+			"system",
+			"developer"
+		]
+	},
+	"user_id": {
+		"type": "bigint",
+		"foreign_key": "users(id)",
+		"nullable": true
+	},
+	"openai_response_id": {
+		"type": "varchar(255)",
+		"unique": true,
+		"nullable": true
+	},
+	"previous_response_id": {
+		"type": "varchar(255)",
+		"nullable": true
+	},
+	"created_at": "timestamp",
+	"updated_at": "timestamp",
+	"indexes": [
+		"chat_id",
+		"user_id",
+		"openai_response_id",
+		"previous_response_id"
+	]
+}

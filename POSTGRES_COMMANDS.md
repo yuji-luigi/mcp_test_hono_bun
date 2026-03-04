@@ -1,6 +1,6 @@
 # Useful Postgres commands (quick reference)
 
-Assumes your container is named `chat-db-postgres`.
+Assumes your container is named `chat-db-postgres`. If yours is different (e.g. `docker-compose-dbs-postgresql-1`), replace it in the commands below.
 
 ## How to show the Postgres version
 
@@ -35,7 +35,7 @@ Inside the container:
 
 ```sh
 # Connect to a database as a user
-psql -U chat_db_user -d chat_db
+psql -U ai_chat_db_user -d ai_chat_db
 
 # Connect as the postgres superuser
 psql -U postgres -d postgres
@@ -44,7 +44,7 @@ psql -U postgres -d postgres
 One-liners from your host (no interactive shell):
 
 ```sh
-docker exec -it chat-db-postgres psql -U chat_db_user -d chat_db
+docker exec -it chat-db-postgres psql -U ai_chat_db_user -d ai_chat_db
 docker exec -it chat-db-postgres psql -U postgres -d postgres
 ```
 
@@ -57,7 +57,7 @@ These work *inside* the `psql` prompt:
 \q          -- quit
 \conninfo   -- show connection info
 \l          -- list databases
-\c chat_db  -- connect to a database
+\c ai_chat_db  -- connect to a database
 \du         -- list roles/users
 \dt         -- list tables (in search_path)
 \dt *.*     -- list tables in all schemas
@@ -91,31 +91,31 @@ SELECT extname, extversion FROM pg_extension ORDER BY 1;
 Create a role/user:
 
 ```sql
-CREATE ROLE chat_db_user WITH LOGIN PASSWORD 'changeme';
+CREATE ROLE ai_chat_db_user WITH LOGIN PASSWORD 'changeme';
 ```
 
 Change password:
 
 ```sql
-ALTER ROLE chat_db_user WITH PASSWORD 'new_password_here';
+ALTER ROLE ai_chat_db_user WITH PASSWORD 'new_password_here';
 ```
 
 Grant DB connect + schema usage + table privileges (typical dev setup):
 
 ```sql
-GRANT CONNECT ON DATABASE chat_db TO chat_db_user;
-\c chat_db
-GRANT USAGE ON SCHEMA public TO chat_db_user;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO chat_db_user;
+GRANT CONNECT ON DATABASE ai_chat_db TO ai_chat_db_user;
+\c ai_chat_db
+GRANT USAGE ON SCHEMA public TO ai_chat_db_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO ai_chat_db_user;
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO chat_db_user;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ai_chat_db_user;
 ```
 
 ## Create / drop database
 
 ```sql
-CREATE DATABASE chat_db OWNER chat_db_user;
-DROP DATABASE chat_db;
+CREATE DATABASE ai_chat_db OWNER ai_chat_db_user;
+DROP DATABASE ai_chat_db;
 ```
 
 ## See who/what is connected

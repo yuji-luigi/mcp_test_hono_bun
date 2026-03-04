@@ -1,0 +1,27 @@
+{
+	"id": "primary_key",
+	"name": {
+		"type": "varchar(255)",
+		"nullable": false
+	},
+	"surname": {
+		"type": "varchar(255)",
+		"nullable": false
+	},
+	"email": {
+		"type": "varchar(255)",
+		"unique": true,
+		"nullable": false
+	},
+	"password_hash": {
+		"type": "varchar(255)",
+		"nullable": false
+	},
+	"created_at": "timestamp",
+	"updated_at": "timestamp",
+	"deleted_at": "timestamp",
+	"indexes": [
+		"email",
+		"deleted_at"
+	]
+}

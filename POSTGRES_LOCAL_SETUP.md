@@ -10,6 +10,7 @@ This guide creates:
 
 - Docker Desktop (or Docker Engine) is running
 - You will run `psql` *inside* the Postgres container (no host install needed)
+- Replace `chat-db-postgres` in commands with your container name (e.g. `docker-compose-dbs-postgresql-1`)
 
 ## Quick path (container already running)
 
@@ -17,7 +18,7 @@ If you already have Postgres running in Docker, you can skip the “start contai
 
 ```sh
 # 1) Shell into the running container
-docker exec -it chat-db-postgres bash
+docker exec -it docker-compose-dbs-postgresql-1 bash
 
 # 2) Connect as the postgres superuser (inside the container)
 psql -U postgres -d postgres
@@ -31,15 +32,15 @@ Pick a Postgres version (example: 16).
 
 ```sh
 # docker pull postgres:16
-# docker volume create chat_db_pgdata
+# docker volume create ai_chat_db_pgdata
 
 # Creates a local Postgres server on localhost:5432
 # Superuser: postgres
 # Superuser password: postgres (local dev only)
-docker run --name chat-db-postgres \
+docker run --name postgres_local \
   -e POSTGRES_PASSWORD=postgres \
   -p 5432:5432 \
-  -v chat_db_pgdata:/var/lib/postgresql/data \
+  -v ai_chat_db_pgdata:/var/lib/postgresql/data \
   -d postgres:16
 ```
 
@@ -62,21 +63,16 @@ Choose a temporary password now (replace `changeme`).
 
 ```sh
 docker exec -i chat-db-postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'chat_db_user') THEN
-    CREATE ROLE chat_db_user WITH LOGIN PASSWORD 'changeme';
-  END IF;
-END
-$$;
+-- Create role if it doesn't exist
+SELECT format('CREATE ROLE %I WITH LOGIN PASSWORD %L', 'chat_db_user', 'changeme')
+WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'chat_db_user');
+\gexec
 
-DO $$
-BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'chat_db') THEN
-    CREATE DATABASE chat_db OWNER chat_db_user;
-  END IF;
-END
-$$;
+-- Create database if it doesn't exist
+-- Note: CREATE DATABASE cannot run inside a DO/transaction block, so we use \gexec.
+SELECT format('CREATE DATABASE %I OWNER %I', 'chat_db', 'chat_db_user')
+WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = 'chat_db');
+\gexec
 SQL
 ```
 
@@ -91,13 +87,13 @@ docker exec -it chat-db-postgres bash
 Now inside the container:
 
 ```sh
-psql -U chat_db_user -d chat_db
+psql -U ai_chat_db_user -d ai_chat_db
 ```
 
 ### Option B: Run `psql` directly via `docker exec` (no interactive shell)
 
 ```sh
-docker exec -it chat-db-postgres psql -U chat_db_user -d chat_db
+docker exec -it chat-db-postgres psql -U ai_chat_db_user -d ai_chat_db
 ```
 
 ### Option C: Connect using the repo script (if you added it)
@@ -112,7 +108,7 @@ Run this as `postgres`:
 
 ```sh
 docker exec -it chat-db-postgres psql -U postgres -d postgres \
-  -c "ALTER ROLE chat_db_user WITH PASSWORD 'new_password_here';"
+  -c "ALTER ROLE ai_chat_db_user WITH PASSWORD 'new_password_here';"
 ```
 
 ## 5) Cleanup (optional)
@@ -127,6 +123,19 @@ docker rm chat-db-postgres
 Delete the persisted data volume (this permanently removes all DB data):
 
 ```sh
-docker volume rm chat_db_pgdata
+docker volume rm ai_chat_db_pgdata
 ```
 
+
+
+
+
+```sh
+CREATE ROLE ai_chat_db_user WITH LOGIN PASSWORD 'x';
+CREATE DATABASE ai_chat_db OWNER ai_chat_db_user;
+```
+```sh
+REASSIGN OWNED BY role_name TO postgres;
+DROP OWNED BY role_name;
+DROP ROLE role_name;
+```

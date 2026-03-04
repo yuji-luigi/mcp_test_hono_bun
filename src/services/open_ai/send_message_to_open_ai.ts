@@ -21,7 +21,6 @@ export async function sendMessageToOpenAIStream(
 
   const response = await client.responses.create({
     model: model,
-
     input: message,
     instructions: "You are a helpful assistant.",
     stream: true,

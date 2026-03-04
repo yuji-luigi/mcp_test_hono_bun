@@ -40,5 +40,15 @@
       "stopOnEntry": false,
       "noDebug": false
     },
+    {
+      "type": "bun",
+      "request": "launch",
+      "name": "Init DB",
+      "program": "${workspaceFolder}/init_db.ts",
+      "cwd": "${workspaceFolder}",
+      "watchMode": "hot",
+      "stopOnEntry": false,
+      "noDebug": false
+    },
   ],
 }
