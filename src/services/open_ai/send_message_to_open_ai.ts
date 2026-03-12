@@ -1,5 +1,6 @@
 import OpenAI from "openai";
 import { ResponseCreateParams } from "openai/resources/responses/responses";
+import { testInstructions } from "./instructions/test_instructions";
 const client = new OpenAI({
   apiKey: process.env.OPEN_AI_API_KEY,
 });
@@ -13,16 +14,23 @@ type Options = {
 };
 
 export async function sendMessageToOpenAIStream(
-  message: string,
+  {
+    content,
+    parent_message_id,
+  }: { content: string; parent_message_id?: string },
   options: Omit<Options, "stream"> | null = null,
 ) {
-  const { stream_options = undefined, model = "gpt-5-nano-2025-08-07" } =
-    options ?? {};
+  const {
+    stream_options = undefined,
+    model = "gpt-5-nano-2025-08-07",
+    instructions = testInstructions,
+  } = options ?? {};
 
   const response = await client.responses.create({
     model: model,
-    input: message,
-    instructions: "You are a helpful assistant.",
+    input: content,
+    previous_response_id: parent_message_id,
+    instructions,
     stream: true,
     stream_options,
     reasoning: {

@@ -16,8 +16,10 @@ export function createOpenAIStreamStartSSE(
   return async function start(controller: StreamController) {
     const hb = setInterval(() => sendHeartbeat(controller, encoder), 15000);
     let assistantPhase: "idle" | "reasoning" | "speaking" | "done" = "idle";
-    let assistantEmotion: "neutral" | "thinking" | "happy" | "surprised" =
-      "neutral";
+    let lastEmotionSignature = "";
+    let outputBuffer = "";
+    let cleanedOutputText = "";
+    let pendingFinalEmotion: Record<string, number> | null = null;
 
     const setAssistantPhase = (
       phase: "idle" | "reasoning" | "speaking" | "done",
@@ -27,16 +29,75 @@ export function createOpenAIStreamStartSSE(
       sendSSE(controller, encoder, "assistant.phase", { phase });
     };
 
-    const setAssistantEmotion = (
-      emotion: "neutral" | "thinking" | "happy" | "surprised",
-      intensity: number,
-    ) => {
-      if (assistantEmotion === emotion) return;
-      assistantEmotion = emotion;
+    const setAssistantEmotion = (emotions: Record<string, number>) => {
+      const signature = JSON.stringify(emotions);
+      if (lastEmotionSignature === signature) return;
+      lastEmotionSignature = signature;
       sendSSE(controller, encoder, "assistant.emotion", {
-        emotion,
-        intensity,
+        emotions,
       });
+    };
+
+    const flushOutputBuffer = (isFinal: boolean) => {
+      const OPEN_TAG = "<emotion>";
+      const CLOSE_TAG = "</emotion>";
+      const RETAIN_FOR_PARTIAL = OPEN_TAG.length - 1;
+
+      let continueLoop = true;
+      while (continueLoop) {
+        const openIdx = outputBuffer.indexOf(OPEN_TAG);
+        if (openIdx === -1) {
+          if (isFinal) {
+            if (outputBuffer.length > 0) {
+              cleanedOutputText += outputBuffer;
+              sendSSE(controller, encoder, "response.output_text.delta", {
+                delta: outputBuffer,
+              });
+              outputBuffer = "";
+            }
+          } else {
+            const emitLen = Math.max(
+              0,
+              outputBuffer.length - RETAIN_FOR_PARTIAL,
+            );
+            if (emitLen > 0) {
+              const safeText = outputBuffer.slice(0, emitLen);
+              cleanedOutputText += safeText;
+              sendSSE(controller, encoder, "response.output_text.delta", {
+                delta: safeText,
+              });
+              outputBuffer = outputBuffer.slice(emitLen);
+            }
+          }
+          continueLoop = false;
+          continue;
+        }
+
+        if (openIdx > 0) {
+          const beforeTag = outputBuffer.slice(0, openIdx);
+          cleanedOutputText += beforeTag;
+          sendSSE(controller, encoder, "response.output_text.delta", {
+            delta: beforeTag,
+          });
+          outputBuffer = outputBuffer.slice(openIdx);
+        }
+
+        const closeIdx = outputBuffer.indexOf(CLOSE_TAG);
+        if (closeIdx === -1) {
+          continueLoop = false;
+          continue;
+        }
+
+        const rawJson = outputBuffer.slice(OPEN_TAG.length, closeIdx).trim();
+        const parsed = parseEmotionJson(rawJson);
+        if (parsed) {
+          // Final-only mode: keep latest parsed marker, emit on output_text.done.
+          pendingFinalEmotion = parsed;
+        }
+
+        outputBuffer = outputBuffer.slice(closeIdx + CLOSE_TAG.length);
+        continueLoop = true;
+      }
     };
 
     try {
@@ -54,7 +115,6 @@ export function createOpenAIStreamStartSSE(
             if (event.item.type === "reasoning") {
               sendSSE(controller, encoder, event.type, {});
               setAssistantPhase("reasoning");
-              setAssistantEmotion("thinking", 0.9);
             }
             break;
           }
@@ -88,27 +148,32 @@ export function createOpenAIStreamStartSSE(
 
           case "response.output_text.delta": {
             setAssistantPhase("speaking");
-            setAssistantEmotion("neutral", 0.5);
-            sendSSE(controller, encoder, event.type, {
-              delta: event.delta,
-            });
+            outputBuffer += event.delta ?? "";
+            flushOutputBuffer(false);
             break;
           }
           case "response.output_text.done": {
-            const text = event.text ?? "";
-            const emotion =
-              text.includes("!") || text.toLowerCase().includes("great")
-                ? "happy"
-                : "neutral";
-            setAssistantEmotion(emotion, emotion === "happy" ? 0.75 : 0.45);
-            sendSSE(controller, encoder, event.type, { delta: event.text });
+            flushOutputBuffer(true);
+            setAssistantEmotion(
+              pendingFinalEmotion ?? {
+                neutral: 1,
+                thinking: 0,
+                happy: 0,
+                surprised: 0,
+                sad: 0,
+                angry: 0,
+              },
+            );
+            sendSSE(controller, encoder, event.type, {
+              delta: cleanedOutputText,
+            });
             break;
           }
           case "response.completed": {
-            // sendSSE(controller, encoder, event.type, {
-            //   id: event.response.id,
-            // });
             setAssistantPhase("done");
+            sendSSE(controller, encoder, event.type, {
+              id: event.response.id,
+            });
             controller.close();
             break;
           }
@@ -150,4 +215,21 @@ function sendSSE(
 
 function sendHeartbeat(controller: StreamController, encoder: TextEncoder) {
   controller.enqueue(encoder.encode(`: keep-alive\n\n`));
+}
+
+function parseEmotionJson(rawJson: string): Record<string, number> | null {
+  try {
+    const parsed = JSON.parse(rawJson);
+    if (!parsed || typeof parsed !== "object") return null;
+
+    const out: Record<string, number> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (typeof value !== "number" || !Number.isFinite(value)) continue;
+      out[key] = Math.max(0, Math.min(1, value));
+    }
+
+    return Object.keys(out).length > 0 ? out : null;
+  } catch {
+    return null;
+  }
 }
